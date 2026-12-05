@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b0b0c">
-<meta name="app-ver" content="13">
+<meta name="app-ver" content="14">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <style>
@@ -102,15 +102,11 @@ main{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minma
   <div class="sh"><button class="x" data-close aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></button><h2>Отправка клиенту</h2></div>
   <div class="wrap">
     <div class="opt"><div><b>Описание картинкой</b><small>комплектации и что в них входит</small></div><button class="sw" id="oInfo" aria-label="Описание"></button></div>
-    <div class="opt"><div><b>Ещё и PDF-файлом</b><small>расчёт уже есть картинкой в каждом альбоме</small></div><button class="sw" id="oPdf" aria-label="PDF"></button></div>
+    <div class="opt"><div><b>PDF с расчётом</b><small>отдельным сообщением после фото каждой машины</small></div><button class="sw" id="oPdf" aria-label="PDF"></button></div>
     <div class="opt"><div><b>Показывать цены</b></div><button class="sw" id="oPrice" aria-label="Цены"></button></div>
-    <label class="fld" for="sumText">Текст к подборке</label>
-    <textarea class="inp" id="sumText" style="min-height:120px"></textarea>
-    <button class="btn" id="sendAll" style="width:100%;margin-top:12px" disabled>Готовлю фото…</button>
-    <button class="btn g" id="sendPdf" style="width:100%;margin-top:10px" hidden disabled>Готовлю PDF…</button>
-    <p class="note">Одно нажатие: все машины уходят по порядку, каждая своим альбомом из 10 картинок. Первая картинка с названием и ценой, дальше фото, комплектации и расчёт: цена в Китае, доставка, растаможка, утильсбор.</p>
-    <div class="allpv" id="allPv"></div>
-    <details class="trim" style="margin-top:14px"><summary><div class="tn">По одной машине<small>запасной вариант</small></div></summary><div id="steps" style="padding:0 12px 12px"></div></details>
+    <p class="note">Жмите большую кнопку и выбирайте чат клиента. Каждая машина: альбом из 10 фото с подписью (комплектация, цена), затем её PDF, если включён. Кнопка сама переходит к следующему шагу.</p>
+    <button class="btn" id="sendNext" style="width:100%;position:sticky;top:76px;z-index:1" disabled>Готовлю фото…</button>
+    <div id="steps"></div>
   </div>
 </section>
 <canvas id="cv" hidden></canvas>
@@ -119,7 +115,7 @@ main{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minma
 <script>
 {
 /* автообновление: если на сервере новая версия, перезагрузить */
-(()=>{const V='13',u=new URLSearchParams(location.search).get('v');fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/app-ver" content="(\d+)/);if(m&&m[1]!==V&&u!==m[1])location.replace(location.pathname+'?v='+m[1])}).catch(()=>{})})();
+(()=>{const V='14',u=new URLSearchParams(location.search).get('v');fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/app-ver" content="(\d+)/);if(m&&m[1]!==V&&u!==m[1])location.replace(location.pathname+'?v='+m[1])}).catch(()=>{})})();
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mln=v=>(v/1e6).toFixed(2).replace('.',',');
@@ -363,39 +359,50 @@ async function prepareItem(x0,id){/* ровно 10 картинок на маш�
   for(const c of x0.m.colors){if(c===x0.col)continue;for(const e of c.ext){if(out.length>=10)break;try{const cv=await photo(e,!!c.baked);out.push(await toFile(cv,`${x0.m.id}-x${out.length}.jpg`))}catch(er){}}}
   return {x:x0,hero,files:out.slice(0,10)};
 }
-let pdfFile=null;
+let queue=[],qi=0;
 function buildSteps(){
-  const id=++prepId,its=items();prepared=[];pdfFile=null;
-  $('#sumText').value=summary();$('#allPv').innerHTML='';
-  const sa=$('#sendAll'),sp=$('#sendPdf');sa.disabled=true;sa.className='btn';sa.textContent='Готовлю фото…';sp.hidden=!opt.pdf;sp.disabled=true;sp.className='btn g';sp.textContent='Готовлю PDF…';
+  const id=++prepId,its=items();prepared=[];queue=[];qi=0;
+  its.forEach((x,i)=>{queue.push({i,k:'ph'});if(opt.pdf)queue.push({i,k:'pdf'})});
   $('#steps').innerHTML=its.map((x,i)=>`<div class="step" data-i="${i}"><div class="h"><div class="num">${i+1}</div><div class="t"><b>${esc(x.m.name)}</b><small>${x.t=='u'?'с пробегом':'новый'}${x.col.c=='base'?'':', '+esc(x.col.ru)}</small></div></div>
-      <textarea class="inp" data-cap>${esc(caption(x,i))}</textarea><button class="btn g go" data-send="${i}" disabled>Готовлю…</button></div>`).join('');
+      <div class="pv" data-pv></div><textarea class="inp" data-cap>${esc(caption(x,i))}</textarea>
+      <button class="btn g go" data-q="ph" data-i="${i}" disabled>Готовлю фото…</button>${opt.pdf?`<button class="btn g go" data-q="pdf" data-i="${i}" disabled>Готовлю PDF…</button>`:''}</div>`).join('');
+  nextBtn();
   (async()=>{await document.fonts.load('800 56px Mont');await document.fonts.load('500 28px Mont');
     for(const [i,x] of its.entries()){
-      sa.textContent=`Готовлю фото: машина ${i+1} из ${its.length}…`;
-      const r=await prepareItem(x,id);if(id!=prepId||!r)return;prepared[i]=r;
-      $('#allPv').insertAdjacentHTML('beforeend',`<b>${i+1}. ${esc(x.m.name)}, ${r.files.length} картинок</b>`+r.files.map(f=>`<img src="${URL.createObjectURL(f)}" alt="">`).join(''));
-      const b=document.querySelector(`.step[data-i="${i}"] [data-send]`);if(b){b.disabled=false;b.textContent=`Отправить ${r.files.length} фото`}
-    }
-    const n=prepared.reduce((a,r)=>a+r.files.length,0);sa.disabled=!n;sa.textContent=`Отправить все машины: ${its.length} ${plural(its.length,'альбом','альбома','альбомов')}`;
-    if(opt.pdf){pdfFile=[];for(const [i,r] of prepared.entries()){try{const f=await pdfAll([r]);if(f)pdfFile.push(new File([f],`${i+1}-${r.x.m.name.replace(/[^A-Za-z0-9]+/g,'-')}-raschet.pdf`,{type:'application/pdf'}))}catch(e){}if(id!=prepId)return}sp.disabled=!pdfFile.length;sp.textContent=pdfFile.length?`Отправить PDF: ${pdfFile.length} ${plural(pdfFile.length,'файл','файла','файлов')} по машинам`:'PDF не получился'}
-  })();
+      const r=await prepareItem(x,id);if(id!=prepId||!r)return;
+      if(opt.pdf){try{const f=await pdfAll([r]);if(f)r.pdf=new File([f],`${i+1}-${x.m.name.replace(/[^A-Za-z0-9]+/g,'-')}-raschet.pdf`,{type:'application/pdf'})}catch(e){}}
+      if(id!=prepId)return;prepared[i]=r;
+      const st=document.querySelector(`.step[data-i="${i}"]`);
+      st.querySelector('[data-pv]').innerHTML=r.files.map(f=>`<img src="${URL.createObjectURL(f)}" alt="">`).join('');
+      const b=st.querySelector('[data-q=ph]');b.disabled=false;b.textContent=`Отправить ${r.files.length} фото с подписью`;
+      const bp=st.querySelector('[data-q=pdf]');if(bp){bp.disabled=!r.pdf;bp.textContent=r.pdf?'Отправить PDF':'PDF не получился'}
+      nextBtn();
+    }})();
 }
+function nextBtn(){const nb=$('#sendNext'),its=items();
+  while(qi<queue.length&&queue[qi].k=='pdf'&&prepared[queue[qi].i]&&!prepared[queue[qi].i].pdf)qi++;
+  if(qi>=queue.length){nb.disabled=false;nb.className='btn g';nb.textContent='Все машины отправлены';document.querySelectorAll('.step').forEach(s=>s.style.outline='');return}
+  const q=queue[qi],r=prepared[q.i],nm=its[q.i].m.name;nb.className='btn';nb.disabled=!r;
+  nb.textContent=!r?`Готовлю машину ${q.i+1} из ${its.length}…`:q.k=='ph'?`Машина ${q.i+1} из ${its.length}: фото, ${nm}`:`Машина ${q.i+1} из ${its.length}: PDF с расчётом`;
+  document.querySelectorAll('.step').forEach(s=>s.style.outline=+s.dataset.i==q.i?'2px solid #fff':'');
+}
+async function sendQ(q,b){const r=prepared[q.i];if(!r)return false;const st=document.querySelector(`.step[data-i="${q.i}"]`);
+  if(q.k=='ph')return share(r.files,st.querySelector('textarea').value,b);
+  return r.pdf?share([r.pdf],'',b):false}
 async function copy(t){try{await navigator.clipboard.writeText(t)}catch(e){}}
 async function share(files,text,b){
-  copy(text);
+  if(text)copy(text);
   try{
-    if(navigator.canShare&&navigator.canShare({files}))await navigator.share({files,text});
+    if(navigator.canShare&&navigator.canShare({files}))await navigator.share(text?{files,text}:{files});
     else if(navigator.share)await navigator.share({text});
     else{b.textContent='Здесь отправка не поддерживается, откройте на телефоне';return false}
     return true;
   }catch(err){if(err.name!='AbortError')b.textContent='Не отправилось: '+err.message;return false}
 }
-$('#sendAll').onclick=async e=>{const b=e.currentTarget,files=prepared.flatMap(r=>r.files);if(!files.length)return;
-  if(await share(files,$('#sumText').value,b)){b.className='btn g';b.textContent='Фото отправлены, можно повторить';if(pdfFile&&pdfFile.length)$('#sendPdf').className='btn'}};
-$('#sendPdf').onclick=async e=>{const b=e.currentTarget;if(!pdfFile||!pdfFile.length)return;if(await share(pdfFile,'Расчёт по каждой машине, AIRAT AUTO',b)){b.className='btn g';b.textContent='PDF отправлен'}};
-$('#steps').onclick=async e=>{const b=e.target.closest('[data-send]');if(!b)return;const st=b.closest('.step'),r=prepared[+b.dataset.send];if(!r)return;
-  if(await share(r.files,st.querySelector('textarea').value,b)){st.classList.add('done');b.textContent='Отправлено'}};
+$('#sendNext').onclick=async e=>{const b=e.currentTarget;if(qi>=queue.length)return;const q=queue[qi];
+  if(await sendQ(q,b)){const sb=document.querySelector(`.step[data-i="${q.i}"] [data-q="${q.k}"]`);if(sb){sb.textContent='Отправлено';sb.classList.add('done')}
+    qi++;nextBtn();const nx=queue[qi]&&document.querySelector(`.step[data-i="${queue[qi].i}"]`);if(nx)nx.scrollIntoView({behavior:'smooth',block:'center'})}else setTimeout(nextBtn,2500)};
+$('#steps').onclick=async e=>{const b=e.target.closest('[data-q]');if(!b)return;const q={i:+b.dataset.i,k:b.dataset.q};if(await sendQ(q,b))b.textContent='Отправлено'};
 
 Promise.all([fetch('new.json',{cache:'no-cache'}).then(r=>r.json()),fetch('used2.json',{cache:'no-cache'}).then(r=>r.json())]).then(([n,u])=>{
   NEW=n.models;RATE=n.rate||null;USED=u.models;recalc();
