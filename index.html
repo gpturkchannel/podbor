@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AIRAT AUTO Подбор</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="robots" content="noindex,nofollow">
+<style>
+@font-face{font-family:Mont;src:url(Montserrat.ttf) format("truetype");font-weight:100 900;font-display:swap}
+:root{--bg:#0b0b0c;--s1:#151517;--s2:#1d1d20;--ln:#2a2a2e;--tx:#f4f4f5;--mu:#9a9aa2;--red:#d62027;--safe:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 Mont,-apple-system,system-ui,sans-serif}
+body{padding:env(safe-area-inset-top,0) 0 calc(96px + var(--safe))}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.logo{font-weight:800;letter-spacing:.02em}.logo b{color:var(--red);font-weight:800}
+/* шапка и фильтры */
+header{position:sticky;top:0;z-index:5;background:rgba(11,11,12,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--ln);padding:12px 16px 10px}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.top .logo{font-size:20px}.top small{color:var(--mu);font-size:13px}
+.row{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-top:10px;padding-bottom:2px}.row::-webkit-scrollbar{display:none}
+.chip{flex:none;height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--ln);background:var(--s1);font-weight:600;font-size:14px;white-space:nowrap}
+.chip.on{background:var(--tx);color:#0b0b0c;border-color:var(--tx)}
+.bud{display:flex;align-items:center;gap:8px;margin-top:10px}
+.bud label{color:var(--mu);font-size:13px;white-space:nowrap}
+.bud input{width:110px;height:36px;border-radius:10px;border:1px solid var(--ln);background:var(--s1);padding:0 10px;font-size:16px;font-weight:700}
+/* список */
+main{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px;max-width:1240px;margin:0 auto}
+.card{position:relative;background:var(--s1);border:1px solid var(--ln);border-radius:16px;overflow:hidden;transition:border-color .15s}
+.card.sel{border-color:var(--tx)}
+.card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--s2)}
+.cb{padding:12px 14px 14px}
+.cn{font-weight:800;font-size:18px;line-height:1.2}
+.cm{color:var(--mu);font-size:13px;margin-top:3px}
+.cp{font-weight:800;font-size:17px;margin-top:8px;white-space:nowrap}
+.cf{color:var(--mu);font-size:12px;margin-top:2px}
+.tick{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:22px;border:2px solid #fff;background:rgba(0,0,0,.45);display:grid;place-items:center}
+.tick svg{opacity:0}.sel .tick{background:#fff}.sel .tick svg{opacity:1}
+.empty{grid-column:1/-1;color:var(--mu);text-align:center;padding:60px 10px}
+/* нижняя панель */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:rgba(11,11,12,.95);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--ln);padding:10px 16px calc(10px + var(--safe));display:flex;gap:10px;align-items:center}
+.bar .n{flex:1;font-size:14px;color:var(--mu)}.bar .n b{color:var(--tx);font-size:16px}
+.btn{height:48px;border-radius:14px;border:0;padding:0 20px;font-weight:800;font-size:16px;background:var(--tx);color:#0b0b0c}
+.btn:disabled{opacity:.35}
+.btn.g{background:var(--s2);color:var(--tx);border:1px solid var(--ln)}
+/* листы */
+.sheet{position:fixed;inset:0;z-index:10;background:var(--bg);overflow-y:auto;transform:translateY(100%);transition:transform .25s ease;padding-bottom:calc(90px + var(--safe))}
+.sheet.open{transform:none}
+.sh{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;background:rgba(11,11,12,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--ln)}
+.sh h2{flex:1;margin:0;font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.x{width:44px;height:44px;border-radius:22px;border:1px solid var(--ln);background:var(--s1);display:grid;place-items:center}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><div class="logo">AIRAT <b>AUTO</b></div><small id="cnt">загружаю базу</small></div>
+  <div class="bud"><label for="budget">Бюджет до, млн ₽</label><input id="budget" inputmode="decimal" placeholder="любой" autocomplete="off"></div>
+  <div class="row" id="budRow"></div>
+  <div class="row" id="bodyRow"></div>
+</header>
+<main id="list"></main>
+<div class="bar">
+  <div class="n" id="selInfo">Отметьте машины для клиента</div>
+  <button class="btn g" id="clr" hidden>Сбросить</button>
+  <button class="btn" id="go" disabled>Отправить</button>
+</div>
+
+<style>
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;background:#000}
+.gal::-webkit-scrollbar{display:none}
+.gal img{flex:0 0 100%;width:100%;aspect-ratio:4/3;object-fit:cover;scroll-snap-align:center}
+.dots{display:flex;justify-content:center;gap:6px;padding:8px 0}.dots i{width:6px;height:6px;border-radius:3px;background:var(--ln)}.dots i.on{background:var(--tx)}
+.dt{font-size:24px;font-weight:800;margin:10px 0 2px}
+.dm{color:var(--mu)}
+.trim{border:1px solid var(--ln);border-radius:14px;background:var(--s1);margin-top:10px;overflow:hidden}
+.trim summary{list-style:none;display:flex;gap:10px;align-items:center;padding:13px 14px;cursor:pointer}
+.trim summary::-webkit-details-marker{display:none}
+.trim .tn{flex:1;font-weight:700}.trim .tn small{display:block;color:var(--mu);font-weight:500;font-size:12px}
+.trim .tp{font-weight:800;white-space:nowrap}
+.trim.out{opacity:.5}
+.fl{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}.fl span{font-size:12px;border:1px solid var(--ln);border-radius:10px;padding:3px 8px;color:#d4d4d8}
+.calc{padding:0 14px 12px}.calc div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--ln);font-size:14px}
+.calc div span:last-child{white-space:nowrap;font-weight:700}.calc div.t{font-size:16px}.calc div.t span{font-weight:800}
+.more{margin:0 14px 12px;color:var(--mu);font-size:13px;white-space:pre-line;max-height:0;overflow:hidden}
+.trim .mb{margin:0 14px 12px;height:36px;border-radius:10px;border:1px solid var(--ln);background:var(--s2);font-size:13px;font-weight:600;padding:0 12px}
+.trim.full .more{max-height:none}
+.note{color:var(--mu);font-size:12px;margin:14px 0}
+</style>
+<section class="sheet" id="det" aria-hidden="true">
+  <div class="sh"><button class="x" data-close aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></button><h2 id="dName"></h2></div>
+  <div class="gal" id="dGal"></div><div class="dots" id="dDots"></div>
+  <div class="wrap"><div class="dt" id="dTitle"></div><div class="dm" id="dMeta"></div><div id="dTrims"></div><p class="note" id="dNote"></p></div>
+  <div class="bar"><div class="n" id="dSelInfo"></div><button class="btn" id="dSel">Выбрать</button></div>
+</section>
+
+<style>
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--ln)}
+.opt b{display:block}.opt small{color:var(--mu)}
+.sw{flex:none;width:52px;height:32px;border-radius:16px;background:var(--ln);position:relative;border:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:13px;background:#fff;transition:left .15s}
+.sw.on{background:var(--red)}.sw.on::after{left:23px}
+.seg{display:flex;border:1px solid var(--ln);border-radius:10px;overflow:hidden}.seg button{border:0;background:var(--s1);height:34px;width:40px;font-weight:700}.seg button.on{background:var(--tx);color:#0b0b0c}
+.fld{display:block;margin:14px 0 6px;color:var(--mu);font-size:13px}
+.inp{width:100%;border:1px solid var(--ln);background:var(--s1);border-radius:12px;padding:10px 12px;font-size:16px}
+textarea.inp{min-height:220px;line-height:1.45}
+.prev{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px}.prev img{height:120px;border-radius:10px;border:1px solid var(--ln);flex:none}
+.st{color:var(--mu);font-size:13px;min-height:20px;margin-top:6px}
+</style>
+<section class="sheet" id="snd" aria-hidden="true">
+  <div class="sh"><button class="x" data-close aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></button><h2>Отправка клиенту</h2></div>
+  <div class="wrap">
+    <label class="fld" for="cName">Имя клиента (необязательно)</label>
+    <input class="inp" id="cName" autocomplete="off" placeholder="Например, Иван">
+    <div class="opt"><div><b>Цена на карточке</b><small>вилка «от и до» под ключ</small></div><button class="sw on" id="oPrice" aria-label="Цена"></button></div>
+    <div class="opt"><div><b>Ещё фото к каждой машине</b><small>кроме главной карточки</small></div><div class="seg" id="oMore"><button data-v="0">0</button><button data-v="2">2</button><button data-v="3" class="on">3</button><button data-v="5">5</button></div></div>
+    <div class="opt"><div><b>Расчёт по комплектациям</b><small>отдельная картинка с разбивкой цены</small></div><button class="sw" id="oCalc" aria-label="Расчёт"></button></div>
+    <div class="prev" id="prev"></div>
+    <div class="st" id="st"></div>
+    <label class="fld" for="msg">Текст сообщения (можно поправить)</label>
+    <textarea class="inp" id="msg"></textarea>
+    <p class="note">После нажатия «Отправить» откроется меню телефона: выберите WhatsApp, Telegram или MAX и нужный чат. Текст сразу копируется: если мессенджер его не подставил, просто вставьте в поле сообщения.</p>
+  </div>
+  <div class="bar"><button class="btn g" id="copy">Копировать текст</button><button class="btn" id="share" disabled style="flex:1">Отправить</button></div>
+</section>
+
+<canvas id="cv" hidden></canvas>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mln=v=>(v/1e6).toFixed(2).replace('.',',');
+const rub=v=>Math.round(v).toLocaleString('ru-RU').replace(/ /g,' ')+' ₽';
+const BODY={sedan:'седан',suv:'кроссовер'};
+const store={get(k,d){try{const v=localStorage.getItem('pb_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('pb_'+k,JSON.stringify(v))}catch(e){}}};
+let DB=[],sel=new Set(),budget=store.get('budget',null),body=store.get('body','all'),cur=null;
+const opt={price:store.get('price',true),more:store.get('more',3),calc:store.get('calc',false)};
+
+const BUDS=[1.5,1.7,2,2.5,3,4,5];
+function chips(){
+  $('#budRow').innerHTML=BUDS.map(b=>`<button class="chip ${budget==b?'on':''}" data-b="${b}">до ${String(b).replace('.',',')} млн</button>`).join('')+`<button class="chip ${budget==null?'on':''}" data-b="">Любой</button>`;
+  $('#bodyRow').innerHTML=[['all','Все'],['sedan','Седаны'],['suv','Кроссоверы'],['hybrid','Гибриды']].map(([k,t])=>`<button class="chip ${body==k?'on':''}" data-k="${k}">${t}</button>`).join('');
+  $('#budget').value=budget==null?'':String(budget).replace('.',',');
+}
+const lim=()=>budget==null?Infinity:budget*1e6;
+function visible(){
+  const L=lim();
+  let a=DB.filter(m=>m.min<=L&&(body=='all'||(body=='hybrid'?m.hybrid:m.body==body)));
+  if(L<Infinity){const best=m=>Math.max(...m.trims.filter(t=>t.total<=L).map(t=>t.total));a.sort((x,y)=>best(y)-best(x))}
+  else a.sort((x,y)=>x.min-y.min);
+  return a;
+}
+function priceLine(m){return m.min==m.max?`${mln(m.min)} млн ₽`:`${mln(m.min)} … ${mln(m.max)} млн ₽`}
+function render(){
+  const a=visible(),L=lim();
+  $('#cnt').textContent=`${a.length} из ${DB.length} моделей`;
+  $('#list').innerHTML=a.length?a.map(m=>{
+    const inB=m.trims.filter(t=>t.total<=L).length;
+    const fit=L<Infinity&&inB<m.trims.length?`в бюджете ${inB} из ${m.trims.length} комплектаций`:`${m.trims.length} ${m.trims.length==1?'комплектация':m.trims.length<5?'комплектации':'комплектаций'}`;
+    return `<article class="card ${sel.has(m.id)?'sel':''}" data-id="${esc(m.id)}">
+      <img src="${esc(m.thumbs[0]||'')}" alt="${esc(m.name)}" loading="lazy">
+      <button class="tick" data-t aria-label="Выбрать"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#0b0b0c" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="cb"><div class="cn">${esc(m.name)}</div><div class="cm">${esc([m.year,m.hp&&m.hp+' л.с.',BODY[m.body]].filter(Boolean).join(', '))}</div>
+      <div class="cp">${priceLine(m)}</div><div class="cf">${fit}, под ключ</div></div></article>`}).join(''):`<div class="empty">В этот бюджет из базы ничего не подходит. Попробуйте увеличить сумму или выбрать «Любой».</div>`;
+  bar();
+}
+function bar(){
+  const n=sel.size;
+  $('#selInfo').innerHTML=n?`Выбрано <b>${n}</b>`:'Отметьте машины для клиента';
+  $('#go').disabled=!n;$('#clr').hidden=!n;
+}
+function toggle(id){sel.has(id)?sel.delete(id):sel.add(id);store.set('sel',[...sel]);
+  const c=document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);if(c)c.classList.toggle('sel',sel.has(id));bar();if(cur&&cur.id==id)detBar()}
+
+$('#budRow').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;budget=b.dataset.b?+b.dataset.b:null;store.set('budget',budget);chips();render()};
+$('#bodyRow').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;body=b.dataset.k;store.set('body',body);chips();render()};
+$('#budget').oninput=e=>{let v=parseFloat(e.target.value.replace(',','.'));if(v>100)v=v/1e6;budget=v>0?v:null;store.set('budget',budget);
+  document.querySelectorAll('#budRow .chip').forEach(c=>c.classList.toggle('on',c.dataset.b?+c.dataset.b===budget:budget==null));render()};
+$('#list').onclick=e=>{const c=e.target.closest('.card');if(!c)return;if(e.target.closest('[data-t]'))toggle(c.dataset.id);else openDet(c.dataset.id)};
+$('#clr').onclick=()=>{sel.clear();store.set('sel',[]);render()};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{b.closest('.sheet').classList.remove('open');if(b.closest('#det'))cur=null});
+
+/* карточка модели */
+function openDet(id){
+  const m=DB.find(x=>x.id==id);if(!m)return;cur=m;const L=lim();
+  $('#dName').textContent=m.name;$('#dTitle').textContent=m.name;
+  $('#dMeta').textContent=[m.year,m.hp&&m.hp+' л.с.',BODY[m.body],priceLine(m)+' под ключ'].filter(Boolean).join(', ');
+  $('#dGal').innerHTML=m.photos.map(p=>`<img src="${esc(p)}" alt="" loading="lazy">`).join('');$('#dGal').scrollLeft=0;
+  $('#dDots').innerHTML=m.photos.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('');
+  $('#dTrims').innerHTML=m.trims.map(t=>`<details class="trim ${t.total>L?'out':''}"><summary><div class="tn">${esc(t.name)}<small>${esc([t.year,t.hp&&t.hp+' л.с.'].filter(Boolean).join(', '))}</small></div><div class="tp">${rub(t.total)}</div></summary>
+    ${t.feat.length?`<div class="fl">${t.feat.slice(0,8).map(f=>`<span>${esc(f)}</span>`).join('')}</div>`:''}
+    <div class="calc"><div><span>Авто в Китае и доставка до Уссурийска</span><span>${rub(t.car)}</span></div><div><span>Таможня и утильсбор</span><span>${rub(t.customs)}</span></div><div><span>Брокер и оформление</span><span>${rub(t.broker)}</span></div><div class="t"><span>Итого под ключ</span><span>${rub(t.total)}</span></div></div>
+    ${t.desc?`<button class="mb" data-more>Все характеристики</button><div class="more">${esc(t.desc)}</div>`:''}</details>`).join('');
+  const r=m.trims[0].rate;$('#dNote').textContent=`Цены ориентировочные${r?`, курс юаня ${String(r).replace('.',',')} ₽`:''}. Доставка до города клиента считается отдельно.`;
+  detBar();$('#det').classList.add('open');$('#det').scrollTop=0;
+}
+function detBar(){const on=sel.has(cur.id);$('#dSel').textContent=on?'Убрать из подборки':'Добавить в подборку';$('#dSel').className=on?'btn g':'btn';$('#dSelInfo').innerHTML=sel.size?`В подборке <b>${sel.size}</b>`:''}
+$('#dSel').onclick=()=>cur&&toggle(cur.id);
+$('#dTrims').onclick=e=>{const b=e.target.closest('[data-more]');if(b){const d=b.closest('.trim');d.classList.toggle('full');b.textContent=d.classList.contains('full')?'Свернуть':'Все характеристики'}};
+$('#dGal').onscroll=()=>{const g=$('#dGal'),i=Math.round(g.scrollLeft/g.clientWidth);document.querySelectorAll('#dDots i').forEach((d,k)=>d.classList.toggle('on',k==i))};
+
+/* отправка */
+let files=[],prepId=0;
+function chosen(){return [...sel].map(id=>DB.find(m=>m.id==id)).filter(Boolean)}
+function trimsShort(m){return m.trims.map(t=>t.name).filter((v,i,a)=>a.indexOf(v)==i).join(', ')}
+function buildText(){
+  const ms=chosen(),nm=$('#cName').value.trim();
+  const head=(nm?nm+', п':'П')+'одобрали варианты'+(budget!=null?` под ваш бюджет до ${String(budget).replace('.',',')} млн ₽`:'')+':';
+  const body=ms.map((m,i)=>`${i+1}) ${m.name}, ${[m.year,m.hp&&m.hp+' л.с.',BODY[m.body]].filter(Boolean).join(', ')}\nКомплектации: ${trimsShort(m)}`+(opt.price?`\nПримерно ${m.min==m.max?mln(m.min)+' млн ₽':'от '+mln(m.min)+' до '+mln(m.max)+' млн ₽'} под ключ`:'')).join('\n\n');
+  return `${head}\n\n${body}\n\n${opt.price?'Цены ориентировочные. ':''}Напишите, какая машина понравилась, и сделаем точный расчёт.\nAIRAT AUTO`;
+}
+let textTouched=false;
+$('#msg').oninput=()=>textTouched=true;
+$('#cName').oninput=()=>{if(!textTouched)$('#msg').value=buildText()};
+$('#go').onclick=()=>{textTouched=false;$('#msg').value=buildText();setOpts();$('#snd').classList.add('open');$('#snd').scrollTop=0;prepare()};
+function setOpts(){$('#oPrice').classList.toggle('on',opt.price);$('#oCalc').classList.toggle('on',opt.calc);document.querySelectorAll('#oMore button').forEach(b=>b.classList.toggle('on',+b.dataset.v==opt.more))}
+$('#oPrice').onclick=()=>{opt.price=!opt.price;store.set('price',opt.price);setOpts();if(!textTouched)$('#msg').value=buildText();prepare()};
+$('#oCalc').onclick=()=>{opt.calc=!opt.calc;store.set('calc',opt.calc);setOpts();prepare()};
+$('#oMore').onclick=e=>{const b=e.target.closest('button');if(!b)return;opt.more=+b.dataset.v;store.set('more',opt.more);setOpts();prepare()};
+
+if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(a,b,w,h){this.rect(a,b,w,h)};
+const img=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
+const blob=(c)=>new Promise(ok=>c.toBlob(ok,'image/jpeg',.9));
+function wrap(ctx,text,maxW){const w=text.split(' '),out=[];let l='';for(const x of w){const t=l?l+' '+x:x;if(ctx.measureText(t).width>maxW&&l){out.push(l);l=x}else l=t}if(l)out.push(l);return out}
+function logo(ctx,x,y,size,align){ctx.font=`800 ${size}px Mont`;const a=ctx.measureText('AIRAT ').width,b=ctx.measureText('AUTO').width;let sx=align=='right'?x-a-b:x;ctx.fillStyle='#fff';ctx.fillText('AIRAT ',sx,y);ctx.fillStyle='#d62027';ctx.fillText('AUTO',sx+a,y)}
+async function cardImage(m){
+  const c=$('#cv'),W=1080,H=1290;c.width=W;c.height=H;const x=c.getContext('2d');
+  x.fillStyle='#0b0b0c';x.fillRect(0,0,W,H);
+  const p=await img(m.photos[0]);const ph=Math.round(W*p.height/p.width);x.drawImage(p,0,0,W,ph);
+  const g=x.createLinearGradient(0,ph-36,0,ph);g.addColorStop(0,'rgba(11,11,12,0)');g.addColorStop(1,'rgba(11,11,12,1)');x.fillStyle=g;x.fillRect(0,ph-36,W,36);
+  let y=ph+70;x.textBaseline='alphabetic';
+  x.fillStyle='#fff';x.font='800 64px Mont';x.fillText(m.name,56,y);
+  y+=50;x.fillStyle='#a1a1aa';x.font='600 32px Mont';x.fillText([m.year&&m.year+' г.',m.hp&&m.hp+' л.с.',BODY[m.body]].filter(Boolean).join(', '),56,y);
+  y+=56;x.font='500 30px Mont';x.fillStyle='#d4d4d8';
+  for(const l of wrap(x,'Комплектации: '+trimsShort(m),W-112).slice(0,2)){x.fillText(l,56,y);y+=42}
+  const fe=[...new Set(m.trims.flatMap(t=>t.feat))].slice(0,4);
+  if(fe.length){y+=8;let fx=56;x.font='600 26px Mont';for(const f of fe){const w=x.measureText(f).width+36;if(fx+w>W-56)break;x.strokeStyle='#3f3f46';x.lineWidth=2;x.beginPath();x.roundRect(fx,y-34,w,48,24);x.stroke();x.fillStyle='#e4e4e7';x.fillText(f,fx+18,y);fx+=w+12}y+=30}
+  if(opt.price){x.fillStyle='#fff';x.font='800 60px Mont';const pt=m.min==m.max?`${mln(m.min)} млн ₽`:`от ${mln(m.min)} до ${mln(m.max)} млн ₽`;x.fillText(pt,56,H-100);x.fillStyle='#a1a1aa';x.font='500 28px Mont';x.fillText('ориентировочно под ключ',56,H-54)}
+  logo(x,W-56,H-54,36,'right');
+  return new File([await blob(c)],`${m.id}.jpg`,{type:'image/jpeg'});
+}
+async function calcImage(m){
+  const c=$('#cv'),W=1080,BH=266,GAP=16,H=242+m.trims.length*(BH+GAP)+150;c.width=W;c.height=H;const x=c.getContext('2d');
+  x.fillStyle='#0b0b0c';x.fillRect(0,0,W,H);logo(x,56,96,40,'left');
+  x.fillStyle='#fff';x.font='800 52px Mont';x.fillText('Расчёт под ключ',56,176);x.fillStyle='#a1a1aa';x.font='600 32px Mont';x.fillText(m.name,56,222);
+  let top=262;
+  for(const t of m.trims){
+    x.fillStyle='#151517';x.beginPath();x.roundRect(40,top,W-80,BH,20);x.fill();
+    let y=top+56;x.fillStyle='#fff';x.font='700 34px Mont';x.fillText((t.name+(t.hp?', '+t.hp+' л.с.':'')).slice(0,48),64,y);y+=56;
+    [['Авто в Китае и доставка до Уссурийска',t.car],['Таможня и утильсбор',t.customs],['Брокер и оформление',t.broker],['Итого под ключ',t.total]].forEach(([a,b],i)=>{
+      const last=i==3;x.fillStyle=last?'#fff':'#a1a1aa';x.font=(last?'800 34px':'500 28px')+' Mont';x.fillText(a,64,y);const s=rub(b);x.fillText(s,W-64-x.measureText(s).width,y);y+=last?0:46});
+    top+=BH+GAP;
+  }
+  const r=m.trims[0].rate;x.fillStyle='#71717a';x.font='500 26px Mont';
+  wrap(x,`Цены ориентировочные${r?', по курсу юаня '+String(r).replace('.',',')+' ₽':''}. Доставку до вашего города считаем отдельно.`,W-112).forEach((l,i)=>x.fillText(l,56,top+50+i*34));
+  return new File([await blob(c)],`${m.id}-raschet.jpg`,{type:'image/jpeg'});
+}
+async function prepare(){
+  const id=++prepId;files=[];$('#share').disabled=true;$('#prev').innerHTML='';$('#st').textContent='Готовлю фото…';
+  try{
+    await document.fonts.load('800 60px Mont');await document.fonts.load('500 28px Mont');
+    const out=[];
+    for(const m of chosen()){
+      out.push(await cardImage(m));if(id!=prepId)return;
+      for(const p of m.photos.slice(1,1+opt.more)){const r=await fetch(p);out.push(new File([await r.blob()],p.split('/').slice(-2).join('-'),{type:'image/jpeg'}))}
+      if(opt.calc)out.push(await calcImage(m));
+      if(id!=prepId)return;
+    }
+    files=out;
+    $('#prev').innerHTML=out.map(f=>`<img src="${URL.createObjectURL(f)}" alt="">`).join('');
+    const can=navigator.canShare&&navigator.canShare({files:out});
+    $('#st').textContent=can?`Готово: ${out.length} фото`:`Готово: ${out.length} фото. Этот браузер не умеет отправлять файлы, откройте с телефона.`;
+    $('#share').disabled=!can;
+  }catch(e){$('#st').textContent='Не получилось подготовить фото: '+e.message}
+}
+async function copyText(){try{await navigator.clipboard.writeText($('#msg').value);return true}catch(e){return false}}
+$('#copy').onclick=async()=>{$('#st').textContent=(await copyText())?'Текст скопирован':'Не удалось скопировать, выделите текст вручную'};
+$('#share').onclick=async()=>{
+  const text=$('#msg').value;copyText();
+  try{await navigator.share({files,text,title:'AIRAT AUTO'});$('#st').textContent='Отправлено в меню телефона'}
+  catch(e){if(e.name!='AbortError'){try{await navigator.share({files});$('#st').textContent='Фото отправлены, текст скопирован, вставьте его в чат'}catch(_){$('#st').textContent='Отправка не прошла: '+e.message}}}
+};
+
+fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(d=>{DB=d.models;sel=new Set(store.get('sel',[]).filter(id=>DB.some(m=>m.id==id)));chips();render()})
+  .catch(()=>{$('#cnt').textContent='база не загрузилась';$('#list').innerHTML='<div class="empty">Не удалось загрузить базу машин. Проверьте интернет и обновите страницу.</div>'});
+}
+</script>
+</body>
+</html>
