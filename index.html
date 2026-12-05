@@ -103,12 +103,9 @@ main{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minma
     <div class="opt"><div><b>Описание картинкой</b><small>комплектации и что в них входит</small></div><button class="sw" id="oInfo" aria-label="Описание"></button></div>
     <div class="opt"><div><b>PDF с расчётом</b><small>цена в Китае, доставка, растаможка, утильсбор</small></div><button class="sw" id="oPdf" aria-label="PDF"></button></div>
     <div class="opt"><div><b>Показывать цены</b></div><button class="sw" id="oPrice" aria-label="Цены"></button></div>
-    <label class="fld" for="sumText">Текст к подборке</label>
-    <textarea class="inp" id="sumText" style="min-height:130px"></textarea>
-    <div class="allpv" id="allPv"></div>
-    <button class="btn" id="sendAll" style="width:100%;margin-top:12px" disabled>Готовлю фото…</button>
-    <p class="note">Все машины уйдут одним разом и по порядку. У каждой машины 10 картинок: первая с названием и ценой, последняя с описанием. В конце один PDF с расчётом по всем машинам.</p>
-    <details class="trim"><summary><div class="tn">Отправить по одной машине<small>запасной вариант, если мессенджер перемешал фото</small></div></summary><div id="steps" style="padding:0 12px 12px"></div></details>
+    <p class="note">Каждая машина уходит отдельным сообщением: альбом из 10 фото, PDF с расчётом и подпись с комплектацией и ценой. Нажимайте большую кнопку, выбирайте чат клиента, и кнопка сама перейдёт к следующей машине.</p>
+    <button class="btn" id="sendNext" style="width:100%;position:sticky;top:76px;z-index:1" disabled>Готовлю фото…</button>
+    <div id="steps"></div>
   </div>
 </section>
 <canvas id="cv" hidden></canvas>
@@ -239,9 +236,13 @@ const priceTxt=x=>(x.t=='n'&&x.m.src=='base'?'':'≈ ')+'от '+mln(x.m.min)+' �
 function feats(m){if(!m.trims||!m.trims[0]||!m.trims[0].feat)return [];const T=m.trims.filter(t=>t.total<=lim());const t=(T.length?T:m.trims)[0];return t.feat}
 function summary(){const its=items();return 'Подобрали для вас варианты'+(budget!=null?` под бюджет до ${String(budget).replace('.',',')} млн ₽`:'')+':\n'+its.map((x,i)=>`${i+1}. ${x.m.name}${x.t=='u'?' с пробегом':''}${x.col.c=='base'?'':', '+x.col.ru}${opt.price?', '+priceTxt(x):''}`).join('\n')+(opt.pdf?'\n\nРасчёт по каждой машине в PDF-файле.':'')+'\n\nAIRAT AUTO'}
 function caption(x,i){
-  const m=x.m,col=x.col.c=='base'?'':', цвет '+x.col.ru,f=feats(m);
-  const tr=x.t=='n'?(m.src=='base'?'\nКомплектации: '+[...new Set(m.trims.map(t=>t.name))].join(', '):''):'\nКомплектации: '+m.trims.slice(0,5).map(t=>t.name+(opt.price?' от '+mln(t.from)+' млн':'')).join('; ');
-  return `${i+1}. ${m.name}${x.t=='u'?' с пробегом':''}${col}\n${meta(m)}${tr}`+(f.length?'\nВ комплектации: '+f.slice(0,7).join(', ').toLowerCase():'')+(opt.price?'\n'+priceTxt(x)+' под ключ':'')+'\nAIRAT AUTO';
+  const m=x.m,col=x.col.c=='base'?'':', '+x.col.ru,P=opt.price,L=[`${i+1}. ${m.name}${x.t=='u'?' с пробегом':''}${col}`,meta(m)];
+  if(x.t=='n'&&m.src=='base'){const T=m.trims.filter(t=>t.total<=lim()),t=(T.length?T:m.trims)[0];
+    L.push(`Комплектация ${t.name}${t.hp?', '+t.hp+' л.с.':''}`+(t.feat.length?': '+t.feat.slice(0,7).join(', ').toLowerCase():''));
+    if(P)L.push(`Цена под ключ ${mln(t.total)} млн ₽`+(m.trims.length>1?`, все комплектации ${mln(m.min)}…${mln(m.max)} млн ₽`:''));}
+  else if(x.t=='n'){if(P)L.push(`Ориентировочно под ключ от ${mln(m.min)} до ${mln(m.max)} млн ₽`)}
+  else{L.push('Комплектации: '+m.trims.slice(0,4).map(t=>t.name+(P?' от '+mln(t.from)+' млн':'')).join('; '));if(P)L.push(`Под ключ от ${mln(m.min)} до ${mln(m.max)} млн ₽`)}
+  if(opt.pdf)L.push('Расчёт в PDF');L.push('AIRAT AUTO');return L.join('\n');
 }
 function setOpts(){$('#oInfo').classList.toggle('on',opt.info);$('#oPdf').classList.toggle('on',opt.pdf);$('#oPrice').classList.toggle('on',opt.price)}
 $('#go').onclick=()=>{setOpts();$('#snd').classList.add('open');$('#snd').scrollTop=0;buildSteps()};
@@ -344,7 +345,7 @@ async function pdfAll(list){
     doc.addImage(u,'JPEG',0,0,w,h)}
   return doc&&new File([doc.output('blob')],'Raschet-AIRAT-AUTO.pdf',{type:'application/pdf'});
 }
-let prepared=[],pdfFile=null,prepId=0;
+let prepared=[],prepId=0,nextI=0;
 async function prepareItem(x0,id){
   const infos=opt.info?await infoCards(x0):[],nPh=Math.max(5,10-infos.length);
   const ph=[...x0.col.ext,...x0.col.int.map(u=>({u,q:[]}))].slice(0,nPh+2),baked=!!x0.col.baked,files=[];let hero=null;
@@ -353,20 +354,26 @@ async function prepareItem(x0,id){
   return {x:x0,hero,files:[...files,...infos]};
 }
 function buildSteps(){
-  const id=++prepId,its=items();prepared=[];pdfFile=null;
-  $('#sumText').value=summary();$('#allPv').innerHTML='';$('#sendAll').disabled=true;$('#sendAll').textContent='Готовлю фото…';
+  const id=++prepId,its=items();prepared=[];nextI=0;
+  const nb=$('#sendNext');nb.disabled=true;nb.textContent='Готовлю фото…';
   $('#steps').innerHTML=its.map((x,i)=>`<div class="step" data-i="${i}"><div class="h"><div class="num">${i+1}</div><div class="t"><b>${esc(x.m.name)}</b><small>${x.t=='u'?'с пробегом':'новый'}${x.col.c=='base'?'':', '+esc(x.col.ru)}</small></div></div>
-      <textarea class="inp" data-cap>${esc(caption(x,i))}</textarea><button class="btn g go" data-send="${i}" disabled>Готовлю…</button></div>`).join('');
+      <div class="pv" data-pv></div><textarea class="inp" data-cap>${esc(caption(x,i))}</textarea><button class="btn g go" data-send="${i}" disabled>Готовлю…</button></div>`).join('');
   (async()=>{await document.fonts.load('800 56px Mont');await document.fonts.load('500 28px Mont');
     for(const [i,x] of its.entries()){
-      $('#sendAll').textContent=`Готовлю фото: ${i+1} из ${its.length}…`;
-      const r=await prepareItem(x,id);if(id!=prepId||!r)return;prepared[i]=r;
-      $('#allPv').insertAdjacentHTML('beforeend',`<b>${i+1}. ${esc(x.m.name)}</b>`+r.files.map(f=>`<img src="${URL.createObjectURL(f)}" alt="">`).join(''));
-      const b=document.querySelector(`.step[data-i="${i}"] [data-send]`);if(b){b.disabled=!r.files.length;b.textContent=`Отправить ${r.files.length} фото`}
-    }
-    if(opt.pdf){$('#sendAll').textContent='Готовлю PDF…';try{pdfFile=await pdfAll(prepared)}catch(e){pdfFile=null}if(id!=prepId)return;if(pdfFile)$('#allPv').insertAdjacentHTML('beforeend','<b>+ PDF с расчётом</b>')}
-    const n=prepared.reduce((a,r)=>a+r.files.length,0);$('#sendAll').disabled=!n;$('#sendAll').textContent=`Отправить всё: ${its.length} ${plural(its.length,'машина','машины','машин')}, ${n} фото${pdfFile?' + PDF':''}`;
-  })();
+      const r=await prepareItem(x,id);if(id!=prepId||!r)return;
+      if(opt.pdf){try{const f=await pdfAll([r]);if(f)r.files.push(new File([f],`Raschet-${x.m.name.replace(/[^A-Za-z0-9]+/g,'-')}.pdf`,{type:'application/pdf'}))}catch(e){}}
+      if(id!=prepId)return;prepared[i]=r;
+      const st=document.querySelector(`.step[data-i="${i}"]`);
+      st.querySelector('[data-pv]').innerHTML=r.files.filter(f=>f.type=='image/jpeg').map(f=>`<img src="${URL.createObjectURL(f)}" alt="">`).join('')+(r.files.some(f=>f.type=='application/pdf')?'<span class="dm" style="align-self:center;white-space:nowrap;padding:0 8px">+ PDF</span>':'');
+      const b=st.querySelector('[data-send]'),n=r.files.filter(f=>f.type=='image/jpeg').length;b.disabled=false;b.textContent=`Отправить ещё раз: ${n} фото${opt.pdf?' + PDF':''}`;
+      if(i==nextI)nextBtn();
+    }})();
+}
+function nextBtn(){const nb=$('#sendNext'),its=items();
+  if(nextI>=its.length){nb.disabled=false;nb.className='btn g';nb.textContent='Все машины отправлены';return}
+  nb.className='btn';const r=prepared[nextI];nb.disabled=!r;
+  nb.textContent=r?`Отправить машину ${nextI+1} из ${its.length}: ${its[nextI].m.name}`:`Готовлю машину ${nextI+1} из ${its.length}…`;
+  document.querySelectorAll('.step').forEach(s=>s.style.outline=+s.dataset.i==nextI?'2px solid #fff':'');
 }
 async function copy(t){try{await navigator.clipboard.writeText(t)}catch(e){}}
 async function share(files,text,b){
@@ -378,8 +385,9 @@ async function share(files,text,b){
     return true;
   }catch(err){if(err.name!='AbortError')b.textContent='Не отправилось: '+err.message;return false}
 }
-$('#sendAll').onclick=async e=>{const b=e.currentTarget,files=[...prepared.flatMap(r=>r.files),...(pdfFile?[pdfFile]:[])];if(!files.length)return;
-  if(await share(files,$('#sumText').value,b))b.textContent='Отправлено, можно повторить'};
+$('#sendNext').onclick=async e=>{const b=e.currentTarget,its=items();if(nextI>=its.length)return;const r=prepared[nextI];if(!r)return;
+  const st=document.querySelector(`.step[data-i="${nextI}"]`);
+  if(await share(r.files,st.querySelector('textarea').value,b)){st.classList.add('done');nextI++;nextBtn();const nx=document.querySelector(`.step[data-i="${nextI}"]`);if(nx)nx.scrollIntoView({behavior:'smooth',block:'center'})}else setTimeout(nextBtn,2500)};
 $('#steps').onclick=async e=>{const b=e.target.closest('[data-send]');if(!b)return;const st=b.closest('.step'),r=prepared[+b.dataset.send];if(!r)return;
   if(await share(r.files,st.querySelector('textarea').value,b)){st.classList.add('done');b.textContent='Отправлено'}};
 
