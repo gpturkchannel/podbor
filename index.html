@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b0b0c">
+<meta name="app-ver" content="11">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <style>
@@ -117,6 +118,8 @@ main{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minma
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
 <script>
 {
+/* автообновление: если на сервере новая версия, перезагрузить */
+(()=>{const V='11',u=new URLSearchParams(location.search).get('v');fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/app-ver" content="(\d+)/);if(m&&m[1]!==V&&u!==m[1])location.replace(location.pathname+'?v='+m[1])}).catch(()=>{})})();
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mln=v=>(v/1e6).toFixed(2).replace('.',',');
