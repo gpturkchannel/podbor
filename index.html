@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b0b0c">
-<meta name="app-ver" content="14">
+<meta name="app-ver" content="15">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <style>
@@ -102,9 +102,9 @@ main{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minma
   <div class="sh"><button class="x" data-close aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></button><h2>Отправка клиенту</h2></div>
   <div class="wrap">
     <div class="opt"><div><b>Описание картинкой</b><small>комплектации и что в них входит</small></div><button class="sw" id="oInfo" aria-label="Описание"></button></div>
-    <div class="opt"><div><b>PDF с расчётом</b><small>отдельным сообщением после фото каждой машины</small></div><button class="sw" id="oPdf" aria-label="PDF"></button></div>
+    <div class="opt"><div><b>PDF с расчётом</b><small>уходит вместе с фото каждой машины</small></div><button class="sw" id="oPdf" aria-label="PDF"></button></div>
     <div class="opt"><div><b>Показывать цены</b></div><button class="sw" id="oPrice" aria-label="Цены"></button></div>
-    <p class="note">Жмите большую кнопку и выбирайте чат клиента. Каждая машина: альбом из 10 фото с подписью (комплектация, цена), затем её PDF, если включён. Кнопка сама переходит к следующему шагу.</p>
+    <p class="note">Жмите большую кнопку и выбирайте чат клиента. Одно нажатие на машину: 10 фото, подпись с комплектацией и ценой и PDF с расчётом, если включён. Кнопка сама переходит к следующей машине.</p>
     <button class="btn" id="sendNext" style="width:100%;position:sticky;top:76px;z-index:1" disabled>Готовлю фото…</button>
     <div id="steps"></div>
   </div>
@@ -115,7 +115,7 @@ main{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minma
 <script>
 {
 /* автообновление: если на сервере новая версия, перезагрузить */
-(()=>{const V='14',u=new URLSearchParams(location.search).get('v');fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/app-ver" content="(\d+)/);if(m&&m[1]!==V&&u!==m[1])location.replace(location.pathname+'?v='+m[1])}).catch(()=>{})})();
+(()=>{const V='15',u=new URLSearchParams(location.search).get('v');fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/app-ver" content="(\d+)/);if(m&&m[1]!==V&&u!==m[1])location.replace(location.pathname+'?v='+m[1])}).catch(()=>{})})();
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mln=v=>(v/1e6).toFixed(2).replace('.',',');
@@ -362,10 +362,10 @@ async function prepareItem(x0,id){/* ровно 10 картинок на маш�
 let queue=[],qi=0;
 function buildSteps(){
   const id=++prepId,its=items();prepared=[];queue=[];qi=0;
-  its.forEach((x,i)=>{queue.push({i,k:'ph'});if(opt.pdf)queue.push({i,k:'pdf'})});
+  its.forEach((x,i)=>queue.push({i,k:'ph'}));
   $('#steps').innerHTML=its.map((x,i)=>`<div class="step" data-i="${i}"><div class="h"><div class="num">${i+1}</div><div class="t"><b>${esc(x.m.name)}</b><small>${x.t=='u'?'с пробегом':'новый'}${x.col.c=='base'?'':', '+esc(x.col.ru)}</small></div></div>
       <div class="pv" data-pv></div><textarea class="inp" data-cap>${esc(caption(x,i))}</textarea>
-      <button class="btn g go" data-q="ph" data-i="${i}" disabled>Готовлю фото…</button>${opt.pdf?`<button class="btn g go" data-q="pdf" data-i="${i}" disabled>Готовлю PDF…</button>`:''}</div>`).join('');
+      <button class="btn g go" data-q="ph" data-i="${i}" disabled>Готовлю…</button></div>`).join('');
   nextBtn();
   (async()=>{await document.fonts.load('800 56px Mont');await document.fonts.load('500 28px Mont');
     for(const [i,x] of its.entries()){
@@ -374,8 +374,7 @@ function buildSteps(){
       if(id!=prepId)return;prepared[i]=r;
       const st=document.querySelector(`.step[data-i="${i}"]`);
       st.querySelector('[data-pv]').innerHTML=r.files.map(f=>`<img src="${URL.createObjectURL(f)}" alt="">`).join('');
-      const b=st.querySelector('[data-q=ph]');b.disabled=false;b.textContent=`Отправить ${r.files.length} фото с подписью`;
-      const bp=st.querySelector('[data-q=pdf]');if(bp){bp.disabled=!r.pdf;bp.textContent=r.pdf?'Отправить PDF':'PDF не получился'}
+      const b=st.querySelector('[data-q=ph]');b.disabled=false;b.textContent=`Отправить ещё раз: ${r.files.length} фото${r.pdf?' + PDF':''}`;
       nextBtn();
     }})();
 }
@@ -383,12 +382,11 @@ function nextBtn(){const nb=$('#sendNext'),its=items();
   while(qi<queue.length&&queue[qi].k=='pdf'&&prepared[queue[qi].i]&&!prepared[queue[qi].i].pdf)qi++;
   if(qi>=queue.length){nb.disabled=false;nb.className='btn g';nb.textContent='Все машины отправлены';document.querySelectorAll('.step').forEach(s=>s.style.outline='');return}
   const q=queue[qi],r=prepared[q.i],nm=its[q.i].m.name;nb.className='btn';nb.disabled=!r;
-  nb.textContent=!r?`Готовлю машину ${q.i+1} из ${its.length}…`:q.k=='ph'?`Машина ${q.i+1} из ${its.length}: фото, ${nm}`:`Машина ${q.i+1} из ${its.length}: PDF с расчётом`;
+  nb.textContent=!r?`Готовлю машину ${q.i+1} из ${its.length}…`:`Отправить машину ${q.i+1} из ${its.length}: ${nm}`;
   document.querySelectorAll('.step').forEach(s=>s.style.outline=+s.dataset.i==q.i?'2px solid #fff':'');
 }
 async function sendQ(q,b){const r=prepared[q.i];if(!r)return false;const st=document.querySelector(`.step[data-i="${q.i}"]`);
-  if(q.k=='ph')return share(r.files,st.querySelector('textarea').value,b);
-  return r.pdf?share([r.pdf],'',b):false}
+  return share(r.pdf?[...r.files,r.pdf]:r.files,st.querySelector('textarea').value,b)}
 async function copy(t){try{await navigator.clipboard.writeText(t)}catch(e){}}
 async function share(files,text,b){
   if(text)copy(text);
