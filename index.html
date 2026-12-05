@@ -146,10 +146,10 @@ function chips(){
   if(!F.some(f=>f[0]==filt))filt='all';
   $('#bodyRow').innerHTML=F.map(([k,t])=>`<button class="chip ${filt==k?'on':''}" data-k="${k}">${t}</button>`).join('');
   $('#budget').value=budget==null?'':String(budget).replace('.',',');
-  const L=lim(),cnt={};src().forEach(m=>{if(m.min<=L&&okF(m)){const b=brandOf(m);cnt[b]=(cnt[b]||0)+1}});
-  if(brand&&!src().some(m=>brandOf(m)==brand))brand='';
-  const bs=[...new Set(src().map(brandOf))].sort((a,b)=>a.localeCompare(b));
-  $('#brand').innerHTML='<option value="">Все марки</option>'+bs.map(b=>`<option value="${esc(b)}" ${b==brand?'selected':''}>${esc(b)} (${cnt[b]||0})</option>`).join('');
+  const L=lim(),cnt={},cars={};src().forEach(m=>{if(m.min<=L&&okF(m)){const b=brandOf(m);cnt[b]=(cnt[b]||0)+1;cars[b]=(cars[b]||0)+(m.n||0)}});
+  if(brand&&!cnt[brand])brand='';
+  const bs=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b));
+  $('#brand').innerHTML=`<option value="">Все марки (${bs.length})</option>`+bs.map(b=>`<option value="${esc(b)}" ${b==brand?'selected':''}>${esc(b)}: ${cnt[b]} ${plural(cnt[b],'модель','модели','моделей')}${cars[b]?', '+cars[b]+' '+plural(cars[b],'машина','машины','машин'):''}</option>`).join('');
   $('#brand').classList.toggle('on',!!brand);
 }
 function okF(m){if(filt=='all')return true;if(filt=='pass')return m.pass;if(filt=='hybrid')return m.hybrid;if(filt=='ev')return m.fuel=='электро';return m.body==filt}
