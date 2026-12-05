@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b0b0c">
-<meta name="app-ver" content="12">
+<meta name="app-ver" content="13">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <style>
@@ -119,7 +119,7 @@ main{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minma
 <script>
 {
 /* автообновление: если на сервере новая версия, перезагрузить */
-(()=>{const V='12',u=new URLSearchParams(location.search).get('v');fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/app-ver" content="(\d+)/);if(m&&m[1]!==V&&u!==m[1])location.replace(location.pathname+'?v='+m[1])}).catch(()=>{})})();
+(()=>{const V='13',u=new URLSearchParams(location.search).get('v');fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/app-ver" content="(\d+)/);if(m&&m[1]!==V&&u!==m[1])location.replace(location.pathname+'?v='+m[1])}).catch(()=>{})})();
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mln=v=>(v/1e6).toFixed(2).replace('.',',');
@@ -378,7 +378,7 @@ function buildSteps(){
       const b=document.querySelector(`.step[data-i="${i}"] [data-send]`);if(b){b.disabled=false;b.textContent=`Отправить ${r.files.length} фото`}
     }
     const n=prepared.reduce((a,r)=>a+r.files.length,0);sa.disabled=!n;sa.textContent=`Отправить все машины: ${its.length} ${plural(its.length,'альбом','альбома','альбомов')}`;
-    if(opt.pdf){try{pdfFile=await pdfAll(prepared)}catch(e){}if(id!=prepId)return;sp.disabled=!pdfFile;sp.textContent=pdfFile?'Отправить PDF с расчётом':'PDF не получился'}
+    if(opt.pdf){pdfFile=[];for(const [i,r] of prepared.entries()){try{const f=await pdfAll([r]);if(f)pdfFile.push(new File([f],`${i+1}-${r.x.m.name.replace(/[^A-Za-z0-9]+/g,'-')}-raschet.pdf`,{type:'application/pdf'}))}catch(e){}if(id!=prepId)return}sp.disabled=!pdfFile.length;sp.textContent=pdfFile.length?`Отправить PDF: ${pdfFile.length} ${plural(pdfFile.length,'файл','файла','файлов')} по машинам`:'PDF не получился'}
   })();
 }
 async function copy(t){try{await navigator.clipboard.writeText(t)}catch(e){}}
@@ -392,8 +392,8 @@ async function share(files,text,b){
   }catch(err){if(err.name!='AbortError')b.textContent='Не отправилось: '+err.message;return false}
 }
 $('#sendAll').onclick=async e=>{const b=e.currentTarget,files=prepared.flatMap(r=>r.files);if(!files.length)return;
-  if(await share(files,$('#sumText').value,b)){b.className='btn g';b.textContent='Фото отправлены, можно повторить';if(pdfFile)$('#sendPdf').className='btn'}};
-$('#sendPdf').onclick=async e=>{const b=e.currentTarget;if(!pdfFile)return;if(await share([pdfFile],'Расчёт по подобранным машинам, AIRAT AUTO',b)){b.className='btn g';b.textContent='PDF отправлен'}};
+  if(await share(files,$('#sumText').value,b)){b.className='btn g';b.textContent='Фото отправлены, можно повторить';if(pdfFile&&pdfFile.length)$('#sendPdf').className='btn'}};
+$('#sendPdf').onclick=async e=>{const b=e.currentTarget;if(!pdfFile||!pdfFile.length)return;if(await share(pdfFile,'Расчёт по каждой машине, AIRAT AUTO',b)){b.className='btn g';b.textContent='PDF отправлен'}};
 $('#steps').onclick=async e=>{const b=e.target.closest('[data-send]');if(!b)return;const st=b.closest('.step'),r=prepared[+b.dataset.send];if(!r)return;
   if(await share(r.files,st.querySelector('textarea').value,b)){st.classList.add('done');b.textContent='Отправлено'}};
 
