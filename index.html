@@ -103,9 +103,13 @@ main{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minma
     <div class="opt"><div><b>Описание картинкой</b><small>комплектации и что в них входит</small></div><button class="sw" id="oInfo" aria-label="Описание"></button></div>
     <div class="opt"><div><b>PDF с расчётом</b><small>цена в Китае, доставка, растаможка, утильсбор</small></div><button class="sw" id="oPdf" aria-label="PDF"></button></div>
     <div class="opt"><div><b>Показывать цены</b></div><button class="sw" id="oPrice" aria-label="Цены"></button></div>
-    <p class="note">Каждая машина уходит отдельным сообщением: альбом из 10 фото, PDF с расчётом и подпись с комплектацией и ценой. Нажимайте большую кнопку, выбирайте чат клиента, и кнопка сама перейдёт к следующей машине.</p>
-    <button class="btn" id="sendNext" style="width:100%;position:sticky;top:76px;z-index:1" disabled>Готовлю фото…</button>
-    <div id="steps"></div>
+    <label class="fld" for="sumText">Текст к подборке</label>
+    <textarea class="inp" id="sumText" style="min-height:120px"></textarea>
+    <button class="btn" id="sendAll" style="width:100%;margin-top:12px" disabled>Готовлю фото…</button>
+    <button class="btn g" id="sendPdf" style="width:100%;margin-top:10px" hidden disabled>Готовлю PDF…</button>
+    <p class="note">Одно нажатие: все машины уходят по порядку, каждая своим альбомом из 10 картинок. Первая картинка с названием и ценой, последние с комплектациями и расчётом. PDF отправляется второй кнопкой: если положить его вместе с фото, Telegram разбивает альбомы на отдельные фото.</p>
+    <div class="allpv" id="allPv"></div>
+    <details class="trim" style="margin-top:14px"><summary><div class="tn">По одной машине<small>запасной вариант</small></div></summary><div id="steps" style="padding:0 12px 12px"></div></details>
   </div>
 </section>
 <canvas id="cv" hidden></canvas>
@@ -234,7 +238,7 @@ $('#dGal').onscroll=()=>{const g=$('#dGal');$('#dCnt').textContent=`${Math.round
 const items=()=>sel.map(s=>{const m=findM(s.t,s.id);return m&&{...s,m,col:m.colors[s.c]||m.colors[0]}}).filter(Boolean);
 const priceTxt=x=>(x.t=='n'&&x.m.src=='base'?'':'≈ ')+'от '+mln(x.m.min)+' млн ₽';
 function feats(m){if(!m.trims||!m.trims[0]||!m.trims[0].feat)return [];const T=m.trims.filter(t=>t.total<=lim());const t=(T.length?T:m.trims)[0];return t.feat}
-function summary(){const its=items();return 'Подобрали для вас варианты'+(budget!=null?` под бюджет до ${String(budget).replace('.',',')} млн ₽`:'')+':\n'+its.map((x,i)=>`${i+1}. ${x.m.name}${x.t=='u'?' с пробегом':''}${x.col.c=='base'?'':', '+x.col.ru}${opt.price?', '+priceTxt(x):''}`).join('\n')+(opt.pdf?'\n\nРасчёт по каждой машине в PDF-файле.':'')+'\n\nAIRAT AUTO'}
+function summary(){const its=items();return 'Подобрали для вас варианты'+(budget!=null?` под бюджет до ${String(budget).replace('.',',')} млн ₽`:'')+':\n'+its.map((x,i)=>`${i+1}. ${x.m.name}${x.t=='u'?' с пробегом':''}${x.col.c=='base'?'':', '+x.col.ru}${opt.price?', '+priceTxt(x):''}`).join('\n')+'\n\nAIRAT AUTO'}
 function caption(x,i){
   const m=x.m,col=x.col.c=='base'?'':', '+x.col.ru,P=opt.price,L=[`${i+1}. ${m.name}${x.t=='u'?' с пробегом':''}${col}`,meta(m)];
   if(x.t=='n'&&m.src=='base'){const T=m.trims.filter(t=>t.total<=lim()),t=(T.length?T:m.trims)[0];
@@ -242,7 +246,7 @@ function caption(x,i){
     if(P)L.push(`Цена под ключ ${mln(t.total)} млн ₽`+(m.trims.length>1?`, все комплектации ${mln(m.min)}…${mln(m.max)} млн ₽`:''));}
   else if(x.t=='n'){if(P)L.push(`Ориентировочно под ключ от ${mln(m.min)} до ${mln(m.max)} млн ₽`)}
   else{L.push('Комплектации: '+m.trims.slice(0,4).map(t=>t.name+(P?' от '+mln(t.from)+' млн':'')).join('; '));if(P)L.push(`Под ключ от ${mln(m.min)} до ${mln(m.max)} млн ₽`)}
-  if(opt.pdf)L.push('Расчёт в PDF');L.push('AIRAT AUTO');return L.join('\n');
+  L.push('AIRAT AUTO');return L.join('\n');
 }
 function setOpts(){$('#oInfo').classList.toggle('on',opt.info);$('#oPdf').classList.toggle('on',opt.pdf);$('#oPrice').classList.toggle('on',opt.price)}
 $('#go').onclick=()=>{setOpts();$('#snd').classList.add('open');$('#snd').scrollTop=0;buildSteps()};
@@ -345,35 +349,34 @@ async function pdfAll(list){
     doc.addImage(u,'JPEG',0,0,w,h)}
   return doc&&new File([doc.output('blob')],'Raschet-AIRAT-AUTO.pdf',{type:'application/pdf'});
 }
-let prepared=[],prepId=0,nextI=0;
-async function prepareItem(x0,id){
-  const infos=opt.info?await infoCards(x0):[],nPh=Math.max(5,10-infos.length);
-  const ph=[...x0.col.ext,...x0.col.int.map(u=>({u,q:[]}))].slice(0,nPh+2),baked=!!x0.col.baked,files=[];let hero=null;
-  for(const p of ph){if(files.length>=nPh)break;try{const cv=await photo(p,baked);const b=await toBlob(cv);if(!hero)hero=b;files.push(new File([b],`${x0.m.id}-${files.length+1}.jpg`,{type:'image/jpeg'}))}catch(e){}if(id!=prepId)return null}
+let prepared=[],prepId=0;
+async function prepareItem(x0,id){/* ровно 10 картинок на машину: Telegram собирает альбомы по 10 */
+  const infos=opt.info?await infoCards(x0):[],nPh=Math.max(4,10-infos.length),baked=!!x0.col.baked,files=[];let hero=null;
+  const pool=[...x0.col.ext,...x0.col.int.map(u=>({u,q:[]}))];
+  for(const p of pool){if(files.length>=nPh)break;try{const cv=await photo(p,baked);const b=await toBlob(cv);if(!hero)hero=b;files.push(new File([b],`${x0.m.id}-${files.length+1}.jpg`,{type:'image/jpeg'}))}catch(e){}if(id!=prepId)return null}
   if(hero){const cv=await cover(x0,hero);files[0]=await toFile(cv,`${x0.m.id}-1.jpg`)}
-  return {x:x0,hero,files:[...files,...infos]};
+  const out=[...files,...infos];
+  if(out.length<10){let hb=null;try{hb=hero&&await createImageBitmap(hero)}catch(e){}out.push(await toFile(calcPage(x0,hb),`${x0.m.id}-raschet.jpg`))}
+  for(const c of x0.m.colors){if(c===x0.col)continue;for(const e of c.ext){if(out.length>=10)break;try{const cv=await photo(e,!!c.baked);out.push(await toFile(cv,`${x0.m.id}-x${out.length}.jpg`))}catch(er){}}}
+  return {x:x0,hero,files:out.slice(0,10)};
 }
+let pdfFile=null;
 function buildSteps(){
-  const id=++prepId,its=items();prepared=[];nextI=0;
-  const nb=$('#sendNext');nb.disabled=true;nb.textContent='Готовлю фото…';
+  const id=++prepId,its=items();prepared=[];pdfFile=null;
+  $('#sumText').value=summary();$('#allPv').innerHTML='';
+  const sa=$('#sendAll'),sp=$('#sendPdf');sa.disabled=true;sa.className='btn';sa.textContent='Готовлю фото…';sp.hidden=!opt.pdf;sp.disabled=true;sp.className='btn g';sp.textContent='Готовлю PDF…';
   $('#steps').innerHTML=its.map((x,i)=>`<div class="step" data-i="${i}"><div class="h"><div class="num">${i+1}</div><div class="t"><b>${esc(x.m.name)}</b><small>${x.t=='u'?'с пробегом':'новый'}${x.col.c=='base'?'':', '+esc(x.col.ru)}</small></div></div>
-      <div class="pv" data-pv></div><textarea class="inp" data-cap>${esc(caption(x,i))}</textarea><button class="btn g go" data-send="${i}" disabled>Готовлю…</button></div>`).join('');
+      <textarea class="inp" data-cap>${esc(caption(x,i))}</textarea><button class="btn g go" data-send="${i}" disabled>Готовлю…</button></div>`).join('');
   (async()=>{await document.fonts.load('800 56px Mont');await document.fonts.load('500 28px Mont');
     for(const [i,x] of its.entries()){
-      const r=await prepareItem(x,id);if(id!=prepId||!r)return;
-      if(opt.pdf){try{const f=await pdfAll([r]);if(f)r.files.push(new File([f],`Raschet-${x.m.name.replace(/[^A-Za-z0-9]+/g,'-')}.pdf`,{type:'application/pdf'}))}catch(e){}}
-      if(id!=prepId)return;prepared[i]=r;
-      const st=document.querySelector(`.step[data-i="${i}"]`);
-      st.querySelector('[data-pv]').innerHTML=r.files.filter(f=>f.type=='image/jpeg').map(f=>`<img src="${URL.createObjectURL(f)}" alt="">`).join('')+(r.files.some(f=>f.type=='application/pdf')?'<span class="dm" style="align-self:center;white-space:nowrap;padding:0 8px">+ PDF</span>':'');
-      const b=st.querySelector('[data-send]'),n=r.files.filter(f=>f.type=='image/jpeg').length;b.disabled=false;b.textContent=`Отправить ещё раз: ${n} фото${opt.pdf?' + PDF':''}`;
-      if(i==nextI)nextBtn();
-    }})();
-}
-function nextBtn(){const nb=$('#sendNext'),its=items();
-  if(nextI>=its.length){nb.disabled=false;nb.className='btn g';nb.textContent='Все машины отправлены';return}
-  nb.className='btn';const r=prepared[nextI];nb.disabled=!r;
-  nb.textContent=r?`Отправить машину ${nextI+1} из ${its.length}: ${its[nextI].m.name}`:`Готовлю машину ${nextI+1} из ${its.length}…`;
-  document.querySelectorAll('.step').forEach(s=>s.style.outline=+s.dataset.i==nextI?'2px solid #fff':'');
+      sa.textContent=`Готовлю фото: машина ${i+1} из ${its.length}…`;
+      const r=await prepareItem(x,id);if(id!=prepId||!r)return;prepared[i]=r;
+      $('#allPv').insertAdjacentHTML('beforeend',`<b>${i+1}. ${esc(x.m.name)}, ${r.files.length} картинок</b>`+r.files.map(f=>`<img src="${URL.createObjectURL(f)}" alt="">`).join(''));
+      const b=document.querySelector(`.step[data-i="${i}"] [data-send]`);if(b){b.disabled=false;b.textContent=`Отправить ${r.files.length} фото`}
+    }
+    const n=prepared.reduce((a,r)=>a+r.files.length,0);sa.disabled=!n;sa.textContent=`Отправить все машины: ${its.length} ${plural(its.length,'альбом','альбома','альбомов')}`;
+    if(opt.pdf){try{pdfFile=await pdfAll(prepared)}catch(e){}if(id!=prepId)return;sp.disabled=!pdfFile;sp.textContent=pdfFile?'Отправить PDF с расчётом':'PDF не получился'}
+  })();
 }
 async function copy(t){try{await navigator.clipboard.writeText(t)}catch(e){}}
 async function share(files,text,b){
@@ -385,9 +388,9 @@ async function share(files,text,b){
     return true;
   }catch(err){if(err.name!='AbortError')b.textContent='Не отправилось: '+err.message;return false}
 }
-$('#sendNext').onclick=async e=>{const b=e.currentTarget,its=items();if(nextI>=its.length)return;const r=prepared[nextI];if(!r)return;
-  const st=document.querySelector(`.step[data-i="${nextI}"]`);
-  if(await share(r.files,st.querySelector('textarea').value,b)){st.classList.add('done');nextI++;nextBtn();const nx=document.querySelector(`.step[data-i="${nextI}"]`);if(nx)nx.scrollIntoView({behavior:'smooth',block:'center'})}else setTimeout(nextBtn,2500)};
+$('#sendAll').onclick=async e=>{const b=e.currentTarget,files=prepared.flatMap(r=>r.files);if(!files.length)return;
+  if(await share(files,$('#sumText').value,b)){b.className='btn g';b.textContent='Фото отправлены, можно повторить';if(pdfFile)$('#sendPdf').className='btn'}};
+$('#sendPdf').onclick=async e=>{const b=e.currentTarget;if(!pdfFile)return;if(await share([pdfFile],'Расчёт по подобранным машинам, AIRAT AUTO',b)){b.className='btn g';b.textContent='PDF отправлен'}};
 $('#steps').onclick=async e=>{const b=e.target.closest('[data-send]');if(!b)return;const st=b.closest('.step'),r=prepared[+b.dataset.send];if(!r)return;
   if(await share(r.files,st.querySelector('textarea').value,b)){st.classList.add('done');b.textContent='Отправлено'}};
 
