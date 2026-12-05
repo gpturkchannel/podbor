@@ -159,7 +159,7 @@ function visible(){
   return a;
 }
 const range=m=>m.min==m.max?`${mln(m.min)} млн ₽`:`${mln(m.min)} … ${mln(m.max)} млн ₽`;
-function meta(m){return tab=='new'||m.trims&&m.trims[0]&&m.trims[0].total?[m.year,m.hp&&m.hp+' л.с.',m.fuel!='бензин'?m.fuel:'',BODY[m.body]].filter(Boolean).join(', '):[m.y0==m.y1?m.y0+' г.':m.y0+'…'+m.y1+' г.',m.hp&&m.hp+' л.с.',BODY[m.body]].filter(Boolean).join(', ')}
+function meta(m){return m.y0==null?[m.year,m.hp&&m.hp+' л.с.',m.fuel!='бензин'?m.fuel:'',BODY[m.body]].filter(Boolean).join(', '):[m.y0==m.y1?m.y0+' г.':m.y0+'…'+m.y1+' г.',m.hp&&m.hp+' л.с.',BODY[m.body]].filter(Boolean).join(', ')}
 function render(){
   const a=visible();
   $('#cnt').textContent=`${a.length} из ${src().length} моделей`;
@@ -197,7 +197,7 @@ function calcCny(cny,m){
   return {cny,car,deliv,duty,util,total:Math.round((car+deliv+duty+util)/10000)*10000};
 }
 function recalc(){NEW.forEach(m=>{if(m.src=='approx'&&m.cny){m.calc=[calcCny(m.cny[0],m),calcCny(m.cny[1],m)];m.min=m.calc[0].total;m.max=m.calc[1].total}})}
-const CALC_ROWS=[['Цена авто в Китае','cny'],['Авто по курсу, с банковской комиссией','car'],['Доставка по Китаю и до Уссурийска, брокер, оформление','deliv'],['Таможенная пошлина','duty'],['Утильсбор','util'],['Итого под ключ в Уссурийске','total']];
+const CALC_ROWS=[['Цена авто в Китае','cny'],['Авто по курсу, с банковской комиссией','car'],['Доставка до Уссурийска, брокер, оформление','deliv'],['Таможенная пошлина','duty'],['Утильсбор','util'],['Итого под ключ в Уссурийске','total']];
 /* карточка модели */
 function photosOf(m,ci){const c=m.colors[ci]||m.colors[0];return [...c.ext.map(e=>e.u),...c.int]}
 function openDet(it){
