@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b0b0c">
-<meta name="app-ver" content="16">
+<meta name="app-ver" content="18">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <style>
@@ -89,7 +89,7 @@ main{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minma
   <div class="row" id="bodyRow"></div>
 </header>
 <main id="list"></main>
-<div class="bar"><div class="n" id="selInfo"></div><button class="btn g" id="clr" hidden>Сбросить</button><button class="btn" id="go" disabled>Отправить</button></div>
+<div class="bar"><div class="n" id="selInfo"></div><button class="btn g" id="clr" hidden>Сбросить</button><button class="btn" id="go" disabled>Подборка</button></div>
 
 <section class="sheet" id="det">
   <div class="sh"><button class="x" data-close aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></button><h2 id="dName"></h2></div>
@@ -99,7 +99,7 @@ main{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minma
 </section>
 
 <section class="sheet" id="snd">
-  <div class="sh"><button class="x" data-close aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></button><h2>Отправка клиенту</h2></div>
+  <div class="sh"><button class="x" data-close aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></button><h2>Подборка клиенту</h2></div>
   <div class="wrap">
     <div class="opt"><div><b>Описание картинкой</b><small>комплектации и что в них входит</small></div><button class="sw" id="oInfo" aria-label="Описание"></button></div>
     <div class="opt"><div><b>PDF с расчётом</b><small>отдельным сообщением после фото каждой машины</small></div><button class="sw" id="oPdf" aria-label="PDF"></button></div>
@@ -115,7 +115,7 @@ main{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minma
 <script>
 {
 /* автообновление: если на сервере новая версия, перезагрузить */
-(()=>{const V='16',u=new URLSearchParams(location.search).get('v');fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/app-ver" content="(\d+)/);if(m&&m[1]!==V&&u!==m[1])location.replace(location.pathname+'?v='+m[1])}).catch(()=>{})})();
+(()=>{const V='18',u=new URLSearchParams(location.search).get('v');fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/app-ver" content="(\d+)/);if(m&&m[1]!==V&&u!==m[1])location.replace(location.pathname+'?v='+m[1])}).catch(()=>{})})();
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mln=v=>(v/1e6).toFixed(2).replace('.',',');
@@ -174,7 +174,7 @@ function render(){
       <div class="dots">${m.colors.slice(0,7).map(c=>`<i style="background:${SW[c.c]||'#888'}"></i>`).join('')}</div></div></article>`}).join(''):`<div class="empty">В этот бюджет ничего не подходит. Увеличьте сумму или выберите «Любой».</div>`;
   bar();
 }
-function bar(){const n=sel.length;$('#selInfo').innerHTML=n?`Выбрано <b>${n}</b>`:'Отметьте машины для клиента';$('#go').disabled=!n;$('#clr').hidden=!n}
+function bar(){const n=sel.length;$('#selInfo').innerHTML=n?`Выбрано <b>${n}</b>, нажмите «Подборка», чтобы посмотреть или убрать`:'Отметьте машины для клиента';$('#go').disabled=!n;$('#clr').hidden=!n}
 function toggle(it){const i=idx(it);if(i>=0)sel.splice(i,1);else sel.push(it);save();
   document.querySelectorAll('.card').forEach(c=>c.classList.toggle('sel',idx({t:tab=='new'?'n':'u',id:c.dataset.id})>=0));bar();if(cur)detBar()}
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;store.set('tab',tab);chips();render();scrollTo(0,0)};
@@ -224,7 +224,7 @@ function drawDet(){
   }else{
     $('#dMeta').textContent=[meta(m),range(m)+' под ключ',`${m.n} ${plural(m.n,'машина','машины','машин')} в продаже`].join(', ');
     $('#dBody').innerHTML='<p class="dm" style="margin:14px 0 0">Комплектации, цена «от»:</p>'+m.trims.map(t=>`<div class="trim ${t.from>L?'out':''}"><summary style="display:flex"><div class="tn">${esc(t.name)}<small>${t.y0==t.y1?t.y0:t.y0+'…'+t.y1} г., ${t.n} ${plural(t.n,'машина','машины','машин')}${t.hp.length?', '+t.hp.join('/')+' л.с.':''}</small></div><div class="tp">от ${rub(t.from)}</div></summary></div>`).join('');
-    $('#dNote').textContent='Цены под ключ по машинам в продаже в Китае сейчас. Фото: машины этого цвета из объявлений.';
+    $('#dNote').textContent=(m.colors[ci].one?'Фото одной машины этого цвета из объявления в Китае. ':'')+'Цены под ключ по машинам в продаже в Китае сейчас.';
   }
   detBar();
 }
@@ -349,28 +349,29 @@ async function pdfAll(list){
   return doc&&new File([doc.output('blob')],'Raschet-AIRAT-AUTO.pdf',{type:'application/pdf'});
 }
 let prepared=[],prepId=0;
-async function prepareItem(x0,id){/* ровно 10 картинок на машину: Telegram собирает альбомы по 10 */
+const PCACHE={};
+async function prepareItem(x0,id){const key=[x0.t,x0.id,x0.c,opt.info,opt.price].join('|');if(PCACHE[key])return PCACHE[key];const r=await prepareItem0(x0,id);if(r)PCACHE[key]=r;return r}
+async function prepareItem0(x0,id){/* ровно 10 картинок на машину */
   const infos=opt.info?await infoCards(x0):[],nPh=Math.max(4,9-infos.length),baked=!!x0.col.baked,files=[];let hero=null;
   const pool=[...x0.col.ext,...x0.col.int.map(u=>({u,q:[]}))];
   for(const p of pool){if(files.length>=nPh)break;try{const cv=await photo(p,baked);const b=await toBlob(cv);if(!hero)hero=b;files.push(new File([b],`${x0.m.id}-${files.length+1}.jpg`,{type:'image/jpeg'}))}catch(e){}if(id!=prepId)return null}
   if(hero){const cv=await cover(x0,hero);files[0]=await toFile(cv,`${x0.m.id}-1.jpg`)}
   const out=[...files,...infos];
   {let hb=null;try{hb=hero&&await createImageBitmap(hero)}catch(e){}out.push(await toFile(calcPage(x0,hb),`${x0.m.id}-raschet.jpg`))}
-  for(const c of x0.m.colors){if(c===x0.col)continue;for(const e of c.ext){if(out.length>=10)break;try{const cv=await photo(e,!!c.baked);out.push(await toFile(cv,`${x0.m.id}-x${out.length}.jpg`))}catch(er){}}}
   return {x:x0,hero,files:out.slice(0,10)};
 }
 let queue=[],qi=0;
 function buildSteps(){
   const id=++prepId,its=items();prepared=[];queue=[];qi=0;
   its.forEach((x,i)=>{queue.push({i,k:'ph'});if(opt.pdf)queue.push({i,k:'pdf'})});
-  $('#steps').innerHTML=its.map((x,i)=>`<div class="step" data-i="${i}"><div class="h"><div class="num">${i+1}</div><div class="t"><b>${esc(x.m.name)}</b><small>${x.t=='u'?'с пробегом':'новый'}${x.col.c=='base'?'':', '+esc(x.col.ru)}</small></div></div>
+  $('#steps').innerHTML=its.map((x,i)=>`<div class="step" data-i="${i}"><div class="h"><div class="num">${i+1}</div><div class="t"><b>${esc(x.m.name)}</b><small>${x.t=='u'?'с пробегом':'новый'}${x.col.c=='base'?'':', '+esc(x.col.ru)}</small></div><button class="x" data-rm="${i}" aria-label="Убрать из подборки"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
       <div class="pv" data-pv></div><textarea class="inp" data-cap>${esc(caption(x,i))}</textarea>
       <button class="btn g go" data-q="ph" data-i="${i}" disabled>Готовлю фото…</button>${opt.pdf?`<button class="btn g go" data-q="pdf" data-i="${i}" disabled>Готовлю PDF…</button>`:''}</div>`).join('');
   nextBtn();
   (async()=>{await document.fonts.load('800 56px Mont');await document.fonts.load('500 28px Mont');
     for(const [i,x] of its.entries()){
       const r=await prepareItem(x,id);if(id!=prepId||!r)return;
-      if(opt.pdf){try{const f=await pdfAll([r]);if(f)r.pdf=new File([f],`${i+1}-${x.m.name.replace(/[^A-Za-z0-9]+/g,'-')}-raschet.pdf`,{type:'application/pdf'})}catch(e){}}
+      if(opt.pdf&&!r.pdf){try{const f=await pdfAll([r]);if(f)r.pdf=new File([f],`${i+1}-${x.m.name.replace(/[^A-Za-z0-9]+/g,'-')}-raschet.pdf`,{type:'application/pdf'})}catch(e){}}
       if(id!=prepId)return;prepared[i]=r;
       const st=document.querySelector(`.step[data-i="${i}"]`);
       st.querySelector('[data-pv]').innerHTML=r.files.map(f=>`<img src="${URL.createObjectURL(f)}" alt="">`).join('');
@@ -402,7 +403,7 @@ async function share(files,text,b){
 $('#sendNext').onclick=async e=>{const b=e.currentTarget;if(qi>=queue.length)return;const q=queue[qi];
   if(await sendQ(q,b)){const sb=document.querySelector(`.step[data-i="${q.i}"] [data-q="${q.k}"]`);if(sb){sb.textContent='Отправлено';sb.classList.add('done')}
     qi++;nextBtn();const nx=queue[qi]&&document.querySelector(`.step[data-i="${queue[qi].i}"]`);if(nx)nx.scrollIntoView({behavior:'smooth',block:'center'})}else setTimeout(nextBtn,2500)};
-$('#steps').onclick=async e=>{const b=e.target.closest('[data-q]');if(!b)return;const q={i:+b.dataset.i,k:b.dataset.q};if(await sendQ(q,b))b.textContent='Отправлено'};
+$('#steps').onclick=async e=>{const rm=e.target.closest('[data-rm]');if(rm){sel.splice(+rm.dataset.rm,1);save();render();if(!sel.length){$('#snd').classList.remove('open');return}buildSteps();return}const b=e.target.closest('[data-q]');if(!b)return;const q={i:+b.dataset.i,k:b.dataset.q};if(await sendQ(q,b))b.textContent='Отправлено'};
 
 Promise.all([fetch('new.json',{cache:'no-cache'}).then(r=>r.json()),fetch('used2.json',{cache:'no-cache'}).then(r=>r.json())]).then(([n,u])=>{
   NEW=n.models;RATE=n.rate||null;USED=u.models;recalc();
